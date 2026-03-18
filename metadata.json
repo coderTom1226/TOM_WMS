@@ -1,0 +1,5 @@
+{
+  "name": "智能库存管理系统",
+  "description": "专业的PC端库存系统，支持SKU管理、出入库操作及实时库存追踪。",
+  "requestFramePermissions": []
+}

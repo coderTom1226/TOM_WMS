@@ -1,0 +1,103 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: skus
+    // Document ID: auto-generated
+    // Fields:
+    //   - skuCode: string (required, unique-ish)
+    //   - name: string (required)
+    //   - color: string (required)
+    //   - category: string (required, Men/Women/Unisex)
+    //   - size: string (required)
+    //   - price: number (required, positive)
+    //   - currentStock: number (required, non-negative)
+    //   - updatedAt: string (ISO 8601)
+    //
+    // Collection: transactions
+    // Document ID: auto-generated
+    // Fields:
+    //   - skuId: string (required, reference to skus)
+    //   - type: string (required, IN/OUT)
+    //   - quantity: number (required, positive)
+    //   - timestamp: string (ISO 8601)
+    //   - userId: string (required, current user)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "codertaomin@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidSKU(data) {
+      return hasRequiredFields(['skuCode', 'name', 'color', 'category', 'size', 'price', 'currentStock', 'updatedAt']) &&
+             hasOnlyAllowedFields(['skuCode', 'name', 'color', 'category', 'size', 'price', 'currentStock', 'updatedAt']) &&
+             data.skuCode is string && data.skuCode.size() > 0 && data.skuCode.size() < 100 &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 200 &&
+             data.color is string && data.color.size() > 0 && data.color.size() < 50 &&
+             data.category in ['Men', 'Women', 'Unisex'] &&
+             data.size is string && data.size.size() > 0 && data.size.size() < 20 &&
+             data.price is number && data.price >= 0 &&
+             data.currentStock is number && data.currentStock >= 0 &&
+             data.updatedAt is string;
+    }
+
+    function isValidTransaction(data) {
+      return hasRequiredFields(['skuId', 'type', 'quantity', 'timestamp', 'userId']) &&
+             hasOnlyAllowedFields(['skuId', 'type', 'quantity', 'timestamp', 'userId']) &&
+             data.skuId is string &&
+             data.type in ['IN', 'OUT'] &&
+             data.quantity is number && data.quantity > 0 &&
+             data.timestamp is string &&
+             data.userId == request.auth.uid;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isOwner(userId) && 
+        hasOnlyAllowedFields(['role', 'email', 'displayName']) &&
+        (!('role' in request.resource.data) || request.resource.data.role == 'user' || isAdmin());
+    }
+
+    match /skus/{skuId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidSKU(request.resource.data);
+      allow update: if isAuthenticated() && isValidSKU(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /transactions/{transactionId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidTransaction(request.resource.data);
+      allow update, delete: if false; // Transactions are immutable
+    }
+  }
+}

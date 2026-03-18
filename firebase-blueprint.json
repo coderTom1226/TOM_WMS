@@ -1,0 +1,43 @@
+{
+  "entities": {
+    "SKU": {
+      "title": "SKU",
+      "description": "Represents a unique stock keeping unit with its attributes and current stock level.",
+      "type": "object",
+      "properties": {
+        "skuCode": { "type": "string", "description": "Unique identifier for the SKU" },
+        "name": { "type": "string", "description": "Name of the product" },
+        "color": { "type": "string", "description": "Color of the item" },
+        "category": { "type": "string", "enum": ["Men", "Women", "Unisex"], "description": "Gender/Category" },
+        "size": { "type": "string", "description": "Size (e.g., S, M, L, XL)" },
+        "price": { "type": "number", "description": "Price per unit" },
+        "currentStock": { "type": "number", "description": "Current quantity in stock" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update timestamp" }
+      },
+      "required": ["skuCode", "name", "color", "category", "size", "price", "currentStock"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Record of stock movement (inbound or outbound).",
+      "type": "object",
+      "properties": {
+        "skuId": { "type": "string", "description": "Reference to the SKU document ID" },
+        "type": { "type": "string", "enum": ["IN", "OUT"], "description": "Transaction type" },
+        "quantity": { "type": "number", "description": "Quantity moved" },
+        "timestamp": { "type": "string", "format": "date-time", "description": "Time of transaction" },
+        "userId": { "type": "string", "description": "ID of the user who performed the action" }
+      },
+      "required": ["skuId", "type", "quantity", "timestamp", "userId"]
+    }
+  },
+  "firestore": {
+    "/skus": {
+      "schema": "SKU",
+      "description": "Collection of all product SKUs"
+    },
+    "/transactions": {
+      "schema": "Transaction",
+      "description": "History of stock movements"
+    }
+  }
+}
